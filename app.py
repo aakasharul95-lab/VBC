@@ -1334,7 +1334,7 @@ elif page == "👔 Director's View":
     in_office = today_avail.get("In Office", 0)
 
     mandatory_courses = [t for t in TRAINING_CATALOG if t["mandatory"]]
-    avg_training = int(sum(v for v in KPI_DATA.values() if "training" in list(KPI_DATA.keys())[list(KPI_DATA.values()).index(v)] or True) / len(KPI_DATA)) if KPI_DATA else 0
+    avg_training = int(sum(kpi["value"] for kpi in KPI_DATA.values()) / len(KPI_DATA)) if KPI_DATA else 0
 
     # Headline row
     cols = st.columns(5)
