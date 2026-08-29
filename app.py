@@ -381,11 +381,19 @@ html, body, [data-testid="stAppViewContainer"],
     border: 1px solid #30363d !important;
     border-radius: 6px !important;
 }
+/* Placeholder text — must be visible in dark mode */
+.stTextInput > div > div > input::placeholder,
+.stTextArea > div > div > textarea::placeholder,
+.stNumberInput > div > div > input::placeholder { color: #484f58 !important; opacity: 1 !important; }
 .stTextInput > div > div > input:focus,
 .stTextArea > div > div > textarea:focus {
     border-color: #388bfd !important;
     box-shadow: 0 0 0 3px #1f6feb22 !important;
 }
+/* Input label text */
+.stTextInput label, .stTextArea label,
+.stSelectbox label, .stDateInput label,
+.stNumberInput label, .stSlider label { color: #848d97 !important; font-size: 0.8rem !important; }
 
 /* Selectbox dropdown */
 [data-baseweb="select"] [data-baseweb="popover"],
@@ -687,11 +695,11 @@ with st.sidebar:
     _mode = st.session_state["user_mode"]
     if _mode == "experienced":
         _pages = ["🏠 Home","👥 Team","🚀 Projects & SoP","🛠️ Tools & Systems","🧠 Knowledge Base","🏢 Buildings & Access",
-                  "⏱️ Time & WBS","🎓 Training Tracker"]
+                  "⏱️ Time & WBS","🎓 Training Tracker","👔 Director's View"]
     else:
         _pages = ["🏠 Home","✅ My Onboarding","📚 New Joiner Guide","👥 Team",
                   "🚀 Projects & SoP","🛠️ Tools & Systems","🧠 Knowledge Base",
-                  "🏢 Buildings & Access","⏱️ Time & WBS","🎓 Training Tracker"]
+                  "🏢 Buildings & Access","⏱️ Time & WBS","🎓 Training Tracker","👔 Director's View"]
     page = st.radio("Navigation", _pages, label_visibility="collapsed", key="nav")
 
     st.markdown("<div style='height:1px;background:#21262d;margin:12px 0;'></div>", unsafe_allow_html=True)
@@ -1277,3 +1285,197 @@ elif page == "📚 New Joiner Guide":
         for item in all_kb:
             with st.expander(f"❓ {item['q']}", expanded=False):
                 st.markdown(item["a"])
+
+# ─────────────────────────────────────────────────────────────────────────────
+# PAGE: DIRECTOR'S VIEW
+# ─────────────────────────────────────────────────────────────────────────────
+elif page == "👔 Director's View":
+    if not st.session_state.get("director_unlocked"):
+        st.markdown("## 👔 Director's View")
+        st.markdown("""<div style="background:#0d1117;border:1px solid #21262d;border-radius:12px;
+                    padding:32px;max-width:420px;margin:40px auto;text-align:center;">
+            <div style="font-size:2rem;margin-bottom:12px;">🔒</div>
+            <div style="font-size:1.1rem;font-weight:700;color:#e6edf3;margin-bottom:6px;">Director Access</div>
+            <div style="font-size:0.82rem;color:#848d97;margin-bottom:20px;">Executive dashboard — restricted access</div>
+        </div>""", unsafe_allow_html=True)
+        col = st.columns([1,2,1])[1]
+        with col:
+            pw = st.text_input("Director password", type="password", placeholder="Enter password", label_visibility="collapsed")
+            if st.button("🔓 Unlock", type="primary", use_container_width=True):
+                if pw == "volvo2024":  # demo password
+                    st.session_state["director_unlocked"] = True
+                    st.rerun()
+                else:
+                    st.error("❌ Incorrect password.  (Demo: volvo2024)")
+        st.stop()
+
+    st.markdown(f"""<div style="background:linear-gradient(135deg,#0a0f1e,#0d1b2e);
+                border:1px solid #1f6feb44;border-radius:12px;padding:20px 28px;margin-bottom:20px;">
+        <div style="font-size:0.7rem;font-weight:700;color:#388bfd;letter-spacing:0.1em;margin-bottom:4px;">EXECUTIVE DASHBOARD</div>
+        <div style="font-size:1.5rem;font-weight:800;color:#e6edf3;">👔 Director's View — {APP_FULL}</div>
+        <div style="font-size:0.8rem;color:#848d97;margin-top:4px;">{TODAY} &nbsp;·&nbsp; Demo data</div>
+    </div>""", unsafe_allow_html=True)
+
+    # ── Row 1: Top-level headline metrics ────────────────────────────────────
+    team = DEMO_TEAM
+    active_projects = [p for p in PROJECTS if p["status"] != "Complete"]
+    at_risk = [p for p in PROJECTS if p["status"] == "At risk"]
+    avg_health = int(sum(p["health"] for p in active_projects) / len(active_projects)) if active_projects else 0
+    role_counts = {}
+    for m in team:
+        r = rs(m["role"])
+        role_counts[r] = role_counts.get(r, 0) + 1
+
+    today_avail = {}
+    for m in team:
+        until = m.get("until", "")
+        lb = m.get("label", "Unknown") if not until or until >= TODAY else "Unknown"
+        today_avail[lb] = today_avail.get(lb, 0) + 1
+    in_office = today_avail.get("In Office", 0)
+
+    mandatory_courses = [t for t in TRAINING_CATALOG if t["mandatory"]]
+    avg_training = int(sum(v for v in KPI_DATA.values() if "training" in list(KPI_DATA.keys())[list(KPI_DATA.values()).index(v)] or True) / len(KPI_DATA)) if KPI_DATA else 0
+
+    # Headline row
+    cols = st.columns(5)
+    metrics = [
+        ("Active Projects", len(active_projects), None, "#1f6feb"),
+        ("At Risk", len(at_risk), None, "#f85149" if at_risk else "#2ea043"),
+        ("Portfolio Health", f"{avg_health}%", None, health_color(avg_health)),
+        ("In Office Today", f"{in_office}/{len(team)}", None, "#2ea043"),
+        ("PQE Pass Rate", f"{KPI_DATA['pqe_pass_rate']['value']}%", None, "#2ea043" if KPI_DATA['pqe_pass_rate']['value'] >= KPI_DATA['pqe_pass_rate']['target'] else "#f85149"),
+    ]
+    for i, (label, value, _, color) in enumerate(metrics):
+        with cols[i]:
+            st.markdown(f"""<div style="background:#0d1117;border:1px solid #21262d;border-radius:8px;
+                            padding:14px;text-align:center;">
+                <div style="font-size:1.8rem;font-weight:800;color:{color};">{value}</div>
+                <div style="font-size:0.72rem;color:#848d97;margin-top:4px;">{label}</div>
+            </div>""", unsafe_allow_html=True)
+
+    st.markdown("<div style='height:16px;'></div>", unsafe_allow_html=True)
+
+    left, right = st.columns([3, 2])
+
+    with left:
+        # ── Project portfolio ─────────────────────────────────────────────────
+        st.markdown("<div style='font-size:0.72rem;font-weight:700;color:#848d97;letter-spacing:0.08em;margin-bottom:10px;'>PROJECT PORTFOLIO</div>", unsafe_allow_html=True)
+        for p in sorted(PROJECTS, key=lambda x: days_until(x["sop"]) if days_until(x["sop"]) is not None and days_until(x["sop"]) >= 0 else 9999):
+            d  = days_until(p["sop"])
+            sc = sop_color(d)
+            hc = health_color(p["health"])
+            pc = priority_color(p["priority"])
+            sc_status = {"On track":"#2ea043","At risk":"#f85149","Complete":"#484f58"}.get(p["status"],"#848d97")
+            days_label = f"{d}d" if d is not None and d >= 0 else "✅ Done"
+            st.markdown(f"""<div style="background:#0d1117;border:1px solid {'#f8514944' if p['status']=='At risk' else '#21262d'};
+                            border-radius:8px;padding:12px 14px;margin-bottom:6px;">
+                <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
+                    <div style="font-size:0.85rem;font-weight:600;color:#e6edf3;flex:1;">{esc(p['name'])}</div>
+                    <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
+                        {badge(p['priority'], pc)}
+                        {badge(p['status'], sc_status)}
+                        <span style="font-size:0.95rem;font-weight:800;color:{sc};min-width:36px;text-align:right;">{days_label}</span>
+                    </div>
+                </div>
+                <div style="display:flex;align-items:center;gap:16px;">
+                    <div style="flex:1;">{progress_bar(p['health'], hc, 5)}</div>
+                    <div style="font-size:0.72rem;color:{hc};font-weight:600;white-space:nowrap;">{p['health']}% health</div>
+                </div>
+                <div style="font-size:0.7rem;color:#484f58;margin-top:4px;">{p['phase']} · {p['owner']} · SoP {p['sop']}</div>
+            </div>""", unsafe_allow_html=True)
+
+        # ── KPI summary ───────────────────────────────────────────────────────
+        st.markdown("<div style='font-size:0.72rem;font-weight:700;color:#848d97;letter-spacing:0.08em;margin:16px 0 10px;'>KEY PERFORMANCE INDICATORS</div>", unsafe_allow_html=True)
+        for key, kpi in KPI_DATA.items():
+            ok = kpi["value"] >= kpi["target"]
+            kc = "#2ea043" if ok else "#f85149"
+            tc = "#2ea043" if kpi["trend"] > 0 else "#f85149"
+            st.markdown(f"""<div style="display:flex;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid #21262d;">
+                <div style="font-size:1rem;">{kpi['icon']}</div>
+                <div style="flex:1;">
+                    <div style="font-size:0.78rem;color:#e6edf3;">{esc(kpi['label'])}</div>
+                    {progress_bar(kpi['value'], kc, 4)}
+                </div>
+                <div style="text-align:right;min-width:80px;">
+                    <div style="font-weight:700;color:{kc};font-size:0.9rem;">{kpi['value']}{kpi['unit']}</div>
+                    <div style="font-size:0.65rem;color:{tc};">{'↑' if kpi['trend']>0 else '↓'}{abs(kpi['trend'])}{kpi['unit']} QoQ</div>
+                </div>
+            </div>""", unsafe_allow_html=True)
+
+    with right:
+        # ── Team headcount ────────────────────────────────────────────────────
+        st.markdown("<div style='font-size:0.72rem;font-weight:700;color:#848d97;letter-spacing:0.08em;margin-bottom:10px;'>HEADCOUNT BY ROLE</div>", unsafe_allow_html=True)
+        for role_s, cnt in sorted(role_counts.items(), key=lambda x: -x[1]):
+            rc_r = ROLE_COLOR.get(role_s, "#848d97")
+            pct_r = int(cnt / len(team) * 100)
+            st.markdown(f"""<div style="margin-bottom:8px;">
+                <div style="display:flex;justify-content:space-between;margin-bottom:3px;">
+                    <span style="font-size:0.78rem;color:#e6edf3;">{esc(role_s)}</span>
+                    <span style="font-weight:700;color:{rc_r};font-size:0.82rem;">{cnt}</span>
+                </div>
+                {progress_bar(pct_r, rc_r, 5)}
+            </div>""", unsafe_allow_html=True)
+
+        # ── Team availability ─────────────────────────────────────────────────
+        st.markdown("<div style='font-size:0.72rem;font-weight:700;color:#848d97;letter-spacing:0.08em;margin:16px 0 10px;'>TEAM AVAILABILITY NOW</div>", unsafe_allow_html=True)
+        for status, cnt in sorted(today_avail.items(), key=lambda x: -x[1]):
+            e  = next((em for em, lb in AVAIL_OPTS if lb == status), "❓")
+            ac = AVAIL_COLOR.get(status, "#6b7280")
+            pct_a = int(cnt / len(team) * 100)
+            st.markdown(f"""<div style="display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid #21262d;">
+                <span style="font-size:1rem;">{e}</span>
+                <div style="flex:1;">
+                    <div style="font-size:0.75rem;color:#848d97;">{esc(status)}</div>
+                    {progress_bar(pct_a, ac, 3)}
+                </div>
+                <span style="font-weight:700;color:{ac};font-size:0.85rem;">{cnt}</span>
+            </div>""", unsafe_allow_html=True)
+
+        # ── Milestones this month ─────────────────────────────────────────────
+        st.markdown("<div style='font-size:0.72rem;font-weight:700;color:#848d97;letter-spacing:0.08em;margin:16px 0 10px;'>UPCOMING MILESTONES (30 days)</div>", unsafe_allow_html=True)
+        ms_all = []
+        for p in PROJECTS:
+            for ms in p.get("milestones", []):
+                d = days_until(ms["date"])
+                if d is not None and 0 <= d <= 30 and not ms["done"]:
+                    ms_all.append({"project": p["name"], "ms": ms["name"], "date": ms["date"], "days": d})
+        ms_all.sort(key=lambda x: x["days"])
+        if not ms_all:
+            st.markdown("<div style='font-size:0.8rem;color:#484f58;'>No milestones in the next 30 days.</div>", unsafe_allow_html=True)
+        for ms in ms_all[:6]:
+            dc = sop_color(ms["days"])
+            st.markdown(f"""<div style="padding:7px 0;border-bottom:1px solid #21262d;">
+                <div style="display:flex;justify-content:space-between;align-items:center;">
+                    <div>
+                        <div style="font-size:0.78rem;color:#e6edf3;">{esc(ms['ms'])}</div>
+                        <div style="font-size:0.68rem;color:#484f58;">{esc(ms['project'][:30])}...</div>
+                    </div>
+                    <span style="font-weight:700;color:{dc};font-size:0.82rem;white-space:nowrap;">{ms['days']}d</span>
+                </div>
+            </div>""", unsafe_allow_html=True)
+
+        # ── On-call ───────────────────────────────────────────────────────────
+        st.markdown("<div style='font-size:0.72rem;font-weight:700;color:#848d97;letter-spacing:0.08em;margin:16px 0 10px;'>ON-CALL SCHEDULE</div>", unsafe_allow_html=True)
+        for oc in ONCALL:
+            wc = "#2ea043" if oc["week"] == "This week" else "#484f58"
+            st.markdown(f"""<div style="display:flex;justify-content:space-between;align-items:center;
+                            padding:6px 0;border-bottom:1px solid #21262d;">
+                <div>
+                    <span style="font-size:0.82rem;color:#e6edf3;font-weight:600;">{esc(oc['name'])}</span>
+                    <span style="font-size:0.72rem;color:#848d97;margin-left:6px;">{rs(oc['role'])}</span>
+                </div>
+                <span style="font-size:0.72rem;color:{wc};font-weight:600;">{esc(oc['week'])}</span>
+            </div>""", unsafe_allow_html=True)
+
+        # ── Pinned alerts ─────────────────────────────────────────────────────
+        st.markdown("<div style='font-size:0.72rem;font-weight:700;color:#848d97;letter-spacing:0.08em;margin:16px 0 10px;'>ACTIVE ALERTS</div>", unsafe_allow_html=True)
+        for n in [x for x in NEWS if x.get("pin")]:
+            tag_c = "#f85149" if n["tag"] == "Urgent" else "#d29922"
+            st.markdown(f"""<div style="background:{tag_c}11;border:1px solid {tag_c}33;border-radius:6px;
+                            padding:8px 12px;margin-bottom:6px;">
+                <div style="font-size:0.78rem;font-weight:600;color:{tag_c};">{esc(n['tag'])} — {esc(n['title'])}</div>
+                <div style="font-size:0.72rem;color:#848d97;margin-top:2px;">{esc(n['body'][:80])}...</div>
+            </div>""", unsafe_allow_html=True)
+
+    st.markdown("---")
+    st.caption("🔒 Director's View — password protected. Demo password: `volvo2024`")
