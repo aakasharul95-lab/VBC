@@ -313,12 +313,25 @@ html, body, [data-testid="stAppViewContainer"],
     border-right: 1px solid #21262d !important;
 }
 
-/* Text */
-p, span, div, label, h1, h2, h3, h4, li,
-.stMarkdown, [data-testid="stMarkdownContainer"] {
-    color: #e6edf3 !important;
-}
-.stCaption, [data-testid="stCaptionContainer"] { color: #848d97 !important; }
+/* Text — only target Streamlit's own markdown containers, not every div/span */
+[data-testid="stMarkdownContainer"] p,
+[data-testid="stMarkdownContainer"] li,
+[data-testid="stMarkdownContainer"] h1,
+[data-testid="stMarkdownContainer"] h2,
+[data-testid="stMarkdownContainer"] h3,
+[data-testid="stMarkdownContainer"] h4 { color: #e6edf3 !important; }
+[data-testid="stCaptionContainer"] p  { color: #848d97 !important; }
+[data-testid="stMetricValue"]          { color: #e6edf3 !important; font-weight: 700 !important; }
+[data-testid="stMetricLabel"]          { color: #848d97 !important; }
+
+/* Sidebar labels */
+[data-testid="stSidebar"] label,
+[data-testid="stSidebar"] [data-testid="stMarkdownContainer"] p { color: #e6edf3 !important; }
+[data-testid="stSidebar"] [data-testid="stCaptionContainer"] p  { color: #848d97 !important; }
+
+/* Radio / checkbox labels */
+.stRadio    label span { color: #e6edf3 !important; }
+.stCheckbox label span { color: #e6edf3 !important; }
 
 /* === BUTTONS === */
 .stButton > button {
